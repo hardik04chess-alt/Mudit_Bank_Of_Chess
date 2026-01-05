@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Child Bank – Gold & Gems Shop</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'Comic Sans MS',cursive;
+  background:linear-gradient(to bottom,#a8e6cf,#d4f1f4);
+  min-height:100vh;
+}
+h1{text-align:center;font-size:48px;color:#ff6b6b;margin:20px}
+nav{
+  background:#ff6b6b;
+  padding:15px;
+  text-align:center;
+  border-radius:0 0 30px 30px;
+}
+nav a{
+  color:white;
+  font-size:22px;
+  margin:0 20px;
+  text-decoration:none;
+  padding:10px 25px;
+  border-radius:40px;
+}
+nav a.active,nav a:hover{
+  background:white;
+  color:#ff6b6b;
+  font-weight:bold;
+}
+.container{
+  max-width:900px;
+  margin:30px auto;
+  background:white;
+  padding:30px;
+  border-radius:30px;
+}
+.hidden{display:none}
+.big{font-size:48px;color:#ff6b6b}
+table{
+  width:100%;
+  margin-top:20px;
+  border-collapse:collapse;
+}
+th,td{
+  padding:12px;
+  border-bottom:2px dashed #ffd93d;
+  text-align:center;
+}
+th{background:#ff6b6b;color:white}
+input,select,button{
+  width:100%;
+  padding:12px;
+  margin:10px 0;
+  border-radius:12px;
+  font-size:18px;
+}
+input,select{border:3px solid #ff6b6b}
+button{
+  background:#ffd93d;
+  border:none;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:hover{background:#ff6b6b;color:white}
+.reward{
+  background:#fff8e1;
+  padding:20px;
+  margin:15px 0;
+  border-radius:20px;
+  border:4px solid #ffd93d;
+  text-align:center;
+}
+.reward img{
+  max-width:120px;
+  height:auto;
+  margin-bottom:10px;
+}
+.delete-btn{
+  background:#e74c3c;
+  color:white;
+  margin-top:10px;
+}
+.delete-btn:hover{background:#c0392b}
+
+/* TOAST */
+#toast{
+  position:fixed;
+  bottom:30px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#27ae60;
+  color:white;
+  padding:15px 25px;
+  border-radius:20px;
+  font-size:20px;
+  box-shadow:0 5px 15px rgba(0,0,0,0.3);
+  z-index:9999;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Child Bank</h1>
+
+<nav>
+  <a href="#" id="tab-profile" class="active" onclick="showTab('profile')">Profile</a>
+  <a href="#" id="tab-shop" onclick="showTab('shop')">Shop</a>
+  <a href="#" id="tab-admin" onclick="showTab('admin')">Admin</a>
+</nav>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login">
+  <h2>Login 🐷</h2>
+  <input id="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <button onclick="register()">Register Child</button>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="hidden">
+  <h2>Welcome <span id="childName"></span>!</h2>
+  <h3>Gold: <span id="gold" class="big">0</span> 🪙</h3>
+  <h3>Gems: <span id="gems" class="big">0</span> 💎</h3>
+
+  <h3>Transaction History</h3>
+  <table id="history">
+    <tr><th>Date</th><th>Change</th><th>Reason</th></tr>
+  </table>
+
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- SHOP -->
+<div id="shop" class="hidden">
+  <h2>🛒 Shop</h2>
+  <div id="shopItems"></div>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="hidden">
+  <h2>Admin Area</h2>
+  <input id="adminPass" type="password" placeholder="Admin Password">
+  <button onclick="enterAdmin()">Enter</button>
+
+  <div id="adminPanel" class="hidden">
+    <h3>Add Shop Item</h3>
+    <input id="itemName" placeholder="Item name">
+    <input id="itemCost" type="number" placeholder="Cost">
+    <select id="itemCurrency">
+      <option value="gold">Gold 🪙</option>
+      <option value="gems">Gems 💎</option>
+    </select>
+    <input id="itemImage" placeholder="Image URL (https only)">
+    <button onclick="addItem()">Add Item</button>
+
+    <h3>Current Shop Items</h3>
+    <div id="adminShopList"></div>
+
+    <h3>Give / Take Currency</h3>
+    <input id="targetEmail" placeholder="Child Email">
+    <input id="amount" type="number" placeholder="+50 or -10">
+    <select id="currencyType">
+      <option value="gold">Gold 🪙</option>
+      <option value="gems">Gems 💎</option>
+    </select>
+    <input id="reason" placeholder="Reason">
+    <button onclick="updateBalance()">Update</button>
+
+    <button onclick="logout()">Logout</button>
+  </div>
+</div>
+
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+const ADMIN_PASSWORD="hardikadmin";
+
+let users=JSON.parse(localStorage.getItem("users")||"{}");
+let history=JSON.parse(localStorage.getItem("history")||"[]");
+let shop=JSON.parse(localStorage.getItem("shop")||"[]");
+let currentUser=null;
+
+function showTab(tab){
+  ["profile","shop","admin","login"].forEach(t=>{
+    document.getElementById(t).classList.add("hidden");
+    let b=document.getElementById("tab-"+t);
+    if(b) b.classList.remove("active");
+  });
+  document.getElementById(tab).classList.remove("hidden");
+  let a=document.getElementById("tab-"+tab);
+  if(a) a.classList.add("active");
+}
+
+function register(){
+  let name=prompt("Child name:");
+  let email=prompt("Email:").toLowerCase();
+  let pass=prompt("Password:");
+  if(!name||!email||!pass) return;
+  users[email]={name,pass,gold:0,gems:0};
+  localStorage.setItem("users",JSON.stringify(users));
+}
+
+function login(){
+  let e=email.value.toLowerCase();
+  let p=password.value;
+  if(users[e]&&users[e].pass===p){
+    currentUser=e;
+    loadProfile();
+    showTab("profile");
+  } else alert("Wrong login");
+}
+
+function logout(){
+  currentUser=null;
+  showTab("login");
+}
+
+function loadProfile(){
+  childName.innerText=users[currentUser].name;
+  gold.innerText=users[currentUser].gold;
+  gems.innerText=users[currentUser].gems;
+  loadHistory();
+  loadShop();
+}
+
+function loadHistory(){
+  let t=document.getElementById("history");
+  t.innerHTML="<tr><th>Date</th><th>Change</th><th>Reason</th></tr>";
+  history.filter(h=>h.email===currentUser).forEach(h=>{
+    t.innerHTML+=`<tr>
+      <td>${new Date(h.date).toLocaleDateString()}</td>
+      <td>${h.change}</td>
+      <td>${h.reason}</td>
+    </tr>`;
+  });
+}
+
+function loadShop(){
+  let s=document.getElementById("shopItems");
+  s.innerHTML="";
+  shop.forEach((i,idx)=>{
+    let ok=i.currency==="gold"
+      ? users[currentUser].gold>=i.cost
+      : users[currentUser].gems>=i.cost;
+
+    s.innerHTML+=`
+      <div class="reward">
+        ${i.image ? `<img src="${i.image}" onerror="this.style.display='none'">` : ""}
+        <h3>${i.name}</h3>
+        <p>Cost: ${i.cost} ${i.currency==="gold"?"🪙":"💎"}</p>
+        <button ${!ok?"disabled":""} onclick="buy(${idx})">
+          ${ok?"Buy":"Not enough"}
+        </button>
+      </div>`;
+  });
+}
+
+function buy(index){
+  let i=shop[index];
+  if(i.currency==="gold"){
+    users[currentUser].gold-=i.cost;
+    history.push({email:currentUser,change:`-${i.cost} 🪙`,reason:"Bought: "+i.name,date:new Date()});
+  }else{
+    users[currentUser].gems-=i.cost;
+    history.push({email:currentUser,change:`-${i.cost} 💎`,reason:"Bought: "+i.name,date:new Date()});
+  }
+  localStorage.setItem("users",JSON.stringify(users));
+  localStorage.setItem("history",JSON.stringify(history));
+  loadProfile();
+  showToast("🎉 Purchased: "+i.name);
+}
+
+function enterAdmin(){
+  if(adminPass.value===ADMIN_PASSWORD){
+    adminPanel.classList.remove("hidden");
+    renderAdminShop();
+  } else alert("Wrong admin password");
+}
+
+function addItem(){
+  shop.push({
+    name:itemName.value,
+    cost:+itemCost.value,
+    currency:itemCurrency.value,
+    image:itemImage.value
+  });
+  localStorage.setItem("shop",JSON.stringify(shop));
+  itemName.value=itemCost.value=itemImage.value="";
+  renderAdminShop();
+  showToast("🛒 Item added");
+}
+
+function renderAdminShop(){
+  let a=document.getElementById("adminShopList");
+  a.innerHTML="";
+  shop.forEach((i,idx)=>{
+    a.innerHTML+=`
+      <div class="reward">
+        ${i.image ? `<img src="${i.image}" onerror="this.style.display='none'">` : ""}
+        <b>${i.name}</b><br>
+        ${i.cost} ${i.currency==="gold"?"🪙":"💎"}
+        <button class="delete-btn" onclick="deleteItem(${idx})">Delete</button>
+      </div>`;
+  });
+}
+
+function deleteItem(index){
+  let name=shop[index].name;
+  shop.splice(index,1);
+  localStorage.setItem("shop",JSON.stringify(shop));
+  renderAdminShop();
+  showToast("❌ Deleted: "+name);
+}
+
+function updateBalance(){
+  let e=targetEmail.value.toLowerCase();
+  let a=+amount.value;
+  let c=currencyType.value;
+  let r=reason.value||"Admin update";
+  if(!users[e]||isNaN(a)) return;
+
+  if(c==="gold"){
+    users[e].gold+=a;
+    history.push({email:e,change:`${a} 🪙`,reason:r,date:new Date()});
+  }else{
+    users[e].gems+=a;
+    history.push({email:e,change:`${a} 💎`,reason:r,date:new Date()});
+  }
+
+  localStorage.setItem("users",JSON.stringify(users));
+  localStorage.setItem("history",JSON.stringify(history));
+  targetEmail.value=amount.value=reason.value="";
+  showToast("✅ Updated");
+}
+
+function showToast(msg){
+  const t=document.getElementById("toast");
+  t.innerText=msg;
+  t.classList.remove("hidden");
+  setTimeout(()=>t.classList.add("hidden"),2500);
+}
+
+showTab("login");
+</script>
+
+</body>
+</html>
